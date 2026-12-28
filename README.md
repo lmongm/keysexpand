@@ -1,4 +1,4 @@
-# KeysMax
+# KeysExpand
 
 Controle de timbres do Roland GO:PIANO e GO:KEYS pelo Chrome no Android, via USB (Web MIDI).
 

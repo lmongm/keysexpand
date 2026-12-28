@@ -1,6 +1,6 @@
 <!doctype html>
-<!-- KeysMax: adaptação do GO:Plus, https://github.com/waldt/goplus (Apache License 2.0). Modificado: reescrito em JavaScript (Web MIDI) com interface de toque. -->
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="theme-color" content="#2F2F2F"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KeysMax</title>
+<!-- KeysExpand: adaptação do GO:Plus, https://github.com/waldt/goplus (Apache License 2.0). Modificado: reescrito em JavaScript (Web MIDI) com interface de toque. -->
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="theme-color" content="#2F2F2F"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KeysExpand</title>
 <style>
 :root{color-scheme:dark;--preto:#2F2F2F;--branco:#F7F7F7;--vermelho:#FF4745;--azul:#00D7F1}*{box-sizing:border-box}
 body{margin:0;padding:12px;font:16px system-ui,sans-serif;background:var(--preto);color:var(--branco);max-width:600px;margin:auto}
@@ -19,7 +19,24 @@ select,input[type=search]{width:100%;margin:4px 0}input[type=range]{width:100%;p
 .song button{flex:0 0 44px;padding:0}.song button.go{flex:1;text-align:left;padding:8px 10px;min-width:0;overflow-wrap:anywhere}.song small{display:block;font-weight:400}
 #song{min-width:0}
 details{background:#3A3A3A;border:2px solid #4A4A4A;border-radius:12px;padding:0 12px;margin:12px 0}details[open]{padding-bottom:12px}summary{font-weight:700;padding:14px 0;cursor:pointer}
+/* modo compacto */
+body{padding:8px;font-size:14px}h1{font-size:18px;margin:0}h2{font-size:14px;margin:0 0 6px}
+#status{font-size:12px}
+section{padding:8px;margin:6px 0;border-radius:10px}
+details{margin:6px 0;padding:0 8px;border-radius:10px}details[open]{padding-bottom:8px}summary{padding:8px 0}
+button,select,input{padding:4px 8px;min-height:36px;border-radius:7px}
+select,input[type=search]{margin:2px 0}
+.row{margin:4px 0;gap:4px}
+input[type=range]{min-height:32px}
+#parts label{display:flex;align-items:center;gap:8px}#parts label input{flex:1;min-width:0}
+#parts label::first-line{line-height:1}
+#part1 h2,#part2 h2{margin:-8px -8px 6px;padding:5px 8px;border-radius:7px 7px 0 0}
+.filters{display:flex;gap:4px}.filters>*{flex:1;min-width:0}
+#now{font-size:24px}#next{min-height:64px;font-size:19px}
+footer{margin:8px 0 0!important;font-size:11px!important}footer p{margin:4px 0}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px}header>div{min-width:0}
 @media (orientation:landscape){
+body{padding:4px 8px}.row{margin:3px 0}#parts label input{min-height:30px}details{margin:3px 0}summary{padding:5px 0}button{min-height:32px}
 body{max-width:960px}
 #parts{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;align-items:start}
 #parts section{margin:0;min-width:0}
@@ -27,9 +44,7 @@ body{max-width:960px}
 }
 #status{font-size:14px;color:var(--azul)}[hidden]{display:none!important}
 </style></head><body>
-<h1>Keys<span>Max</span></h1>
-<div id="status">Desconectado</div>
-<div class="row"><button id="connect">Conectar teclado</button></div>
+<header><div><h1>Keys<span>Expand</span></h1><div id="status">Desconectado</div></div><button id="connect">Conectar teclado</button></header>
 <div class="row"><button class="tab on" data-tab="sons">Timbres</button><button class="tab" data-tab="set">Set List</button><button class="tab" data-tab="loop">Loop Mix</button></div>
 
 <div id="sons">
@@ -90,6 +105,7 @@ let queue=Promise.resolve();
 function run(fn){queue=queue.then(async()=>{if(!out||!model){status('Conecte o teclado primeiro');return}
   try{await fn()}catch(e){status(e.message)}})}
 
+function sync(){if(active){const p=active;queue=queue.then(()=>loadPreset(p))}else applyMode()}
 async function connect(){
   if(!navigator.requestMIDIAccess){status('Este navegador não tem Web MIDI. Use o Chrome, em um endereço https.');return}
   let midi;try{midi=await navigator.requestMIDIAccess({sysex:true})}catch(e){status('Permissão MIDI negada ou bloqueada');return}
@@ -101,7 +117,7 @@ async function connect(){
       setTimeout(()=>{const i=waiting.indexOf(w);if(i>=0){waiting.splice(i,1);ok(null)}},800)});
     o.send([0xF0,0x7E,0x10,0x06,0x01,0xF7]);
     const r=await found;
-    if(r){out=o;const[name,id]=MODELS[r.m[6]];model=id;status('Conectado: '+name);run(async()=>{for(const n of[1,2]){const d=await read(partAddr(n),49);parts[n].level(d[7]);parts[n].fx(d[30],d[29])}});return}
+    if(r){out=o;const[name,id]=MODELS[r.m[6]];model=id;status('Conectado: '+name);if(!active)run(async()=>{for(const n of[1,2]){const d=await read(partAddr(n),49);parts[n].level(d[7]);parts[n].fx(d[30],d[29])}});sync();return}
   }
   status('Nenhum GO:KEYS/GO:PIANO encontrado. Verifique o cabo OTG e ligue o teclado.')}
 $('#connect').onclick=connect;
@@ -113,41 +129,49 @@ for(let n=36;n<=96;n++)$('#point').add(new Option(noteName(n),n,n===60,n===60));
 const catName=c=>CATS[c]||c;
 const cats=[...new Set(SOUNDS.map(s=>s[1]))].sort((a,b)=>catName(a).localeCompare(catName(b),'pt-BR'));
 const parts={};
+// Ordem: pianos primeiro (puros, com cordas, com pad, outros); em cada grupo, por família e número
+const pianoGroup=s=>s[1]!=='PNO'?0:/Str/i.test(s[0])?1:/Pad/i.test(s[0])?2:/Vox|Layer|FM|FX/i.test(s[0])?3:0;
+const family=s=>{const m=s[0].replace('88StgGrand','88StageGrand').match(/^(.*?)(?:\s+(\d+)w?)?$/);return[m[1].toLowerCase().replace(/\s+/g,' '),+(m[2]||1)]};
+SOUNDS.sort((a,b)=>(b[1]==='PNO')-(a[1]==='PNO')||catName(a[1]).localeCompare(catName(b[1]),'pt-BR')||pianoGroup(a)-pianoGroup(b)||
+  family(a)[0].localeCompare(family(b)[0])||family(a)[1]-family(b)[1]);
+const DEFAULT=[87,64,1]; // 88StageGrand
+let active=null; // preset em uso, se houver
+
 for(const n of[1,2]){
   const el=document.createElement('section');el.id='part'+n;
-  el.innerHTML=`<h2>Timbre ${n}</h2><select class="cat"><option value="">Todas as categorias</option></select>
-  <input type="search" placeholder="Buscar timbre"><select class="sound"></select>
+  el.innerHTML=`<h2>Timbre ${n}</h2><div class="filters"><select class="cat"><option value="">Todas as categorias</option></select>
+  <input type="search" placeholder="Buscar timbre"></div><select class="sound"></select>
   <label>Volume <input type="range" class="level" min="0" max="127" value="100"></label>
   <label>Reverb <input type="range" class="rev" min="0" max="127" value="0"></label>
   <label>Chorus <input type="range" class="cho" min="0" max="127" value="0"></label>
-  <div class="row"><button class="down">Oitava −</button><span class="oct" style="text-align:center">0</span><button class="up">Oitava +</button></div>
-  <div class="row"><button class="demo">Ouvir demonstração</button></div>`;
+  <div class="row"><button class="down">Oit. −</button><span class="oct" style="text-align:center">0</span><button class="up">Oit. +</button><button class="demo">▶ Demo</button></div>`;
   $('#parts').append(el);
-  const q=s=>el.querySelector(s),cat=q('.cat'),search=q('input[type=search]'),sel=q('.sound');let oct=0,cur=null,rev=null,cho=null;
+  const q=s=>el.querySelector(s),cat=q('.cat'),search=q('input[type=search]'),sel=q('.sound');let oct=0,cur=DEFAULT,rev=null,cho=null;
   const showFx=(r,c)=>{rev=r??null;cho=c??null;q('.rev').value=rev??0;q('.cho').value=cho??0};
   q('.rev').onchange=e=>{rev=+e.target.value;const v=rev;run(()=>patchBlock(partAddr(n),49,{30:v}))};
   q('.cho').onchange=e=>{cho=+e.target.value;const v=cho;run(()=>patchBlock(partAddr(n),49,{29:v}))};
   const showOct=v=>{oct=v;q('.oct').textContent=v};
   cats.forEach(c=>cat.add(new Option(catName(c),c)));
   const fill=()=>{sel.length=0;sel.add(new Option('Escolha um timbre…',''));
-    SOUNDS.forEach((s,i)=>{if((!cat.value||s[1]===cat.value)&&s[0].toLowerCase().includes(search.value.toLowerCase()))sel.add(new Option(s[0]+' ('+catName(s[1])+')',i))})};
+    SOUNDS.forEach((s,i)=>{if((!cat.value||s[1]===cat.value)&&s[0].toLowerCase().includes(search.value.toLowerCase()))sel.add(new Option(s[0]+' ('+catName(s[1])+')',i))});mark()};
+  const mark=()=>{const i=SOUNDS.findIndex(s=>cur&&s[2]===cur[0]&&s[3]===cur[1]&&s[4]===cur[2]);sel.value=i;if(sel.selectedIndex<0)sel.value=''};
   cat.onchange=search.oninput=fill;fill();
-  sel.onchange=()=>{const s=SOUNDS[sel.value];if(s)cur=s.slice(2);if(s)run(()=>patchBlock(partAddr(n),49,{4:s[2],5:s[3],6:s[4]-1}))};
+  sel.onchange=()=>{const s=SOUNDS[sel.value];if(s){cur=s.slice(2);active=null}if(s)run(()=>patchBlock(partAddr(n),49,{4:s[2],5:s[3],6:s[4]-1}))};
   q('.level').onchange=e=>run(()=>patchBlock(partAddr(n),49,{7:+e.target.value}));
   const shift=d=>{showOct(Math.max(-3,Math.min(3,oct+d)));const v=oct;run(()=>patchBlock(zoneAddr(n),27,{0:64+v}))};
   q('.down').onclick=()=>shift(-1);q('.up').onclick=()=>shift(1);
   parts[n]={fx:showFx,level:v=>q('.level').value=v,get:()=>({sound:cur,level:+q('.level').value,oct,rev,cho}),
-    set:p=>{cur=p.sound;cat.value='';search.value='';fill();q('.level').value=p.level;showFx(p.rev,p.cho);showOct(p.oct);
-      const i=cur?SOUNDS.findIndex(s=>s[2]===cur[0]&&s[3]===cur[1]&&s[4]===cur[2]):-1;sel.value=i<0?'':i}};
+    set:p=>{cur=p.sound;cat.value='';search.value='';fill();q('.level').value=p.level;showFx(p.rev,p.cho);showOct(p.oct)}};
   q('.demo').onclick=()=>run(async()=>{write(0x0F002000,[n]);await new Promise(r=>setTimeout(r,5000));write(0x0F002000,[0])});
 }
 const wide=matchMedia('(orientation:landscape)');
 function placeVolume(){for(const n of[1,2]){const el=$('#part'+n),vol=el.querySelector('.level').parentElement;
-  el.insertBefore(vol,wide.matches?el.querySelector('.cat'):el.querySelector('.rev').parentElement)}}
+  el.insertBefore(vol,wide.matches?el.querySelector('.filters'):el.querySelector('.rev').parentElement)}}
 wide.addEventListener('change',placeVolume);placeVolume();
-function applyMode(){const p=+$('#point').value,split=mode==='split';
+function applyMode(){active=null;const p=+$('#point').value,split=mode==='split';
   $('#split').hidden=!split;$('#part2').hidden=mode==='one';
-  run(async()=>{await patchBlock(zoneAddr(1),27,{1:1,12:0,13:split?p-1:127});
+  run(async()=>{for(const n of[1,2]){const s=parts[n].get().sound;if(s)await patchBlock(partAddr(n),49,{4:s[0],5:s[1],6:s[2]-1})}
+    await patchBlock(zoneAddr(1),27,{1:1,12:0,13:split?p-1:127});
     await patchBlock(zoneAddr(2),27,{1:mode==='one'?0:1,12:split?p:0,13:127})})}
 $('#part2').hidden=true;
 function showMode(m){mode=m;$$('.mode').forEach(x=>x.classList.toggle('on',x.dataset.mode===m));$('#split').hidden=m!=='split';$('#part2').hidden=m==='one'}
@@ -168,6 +192,7 @@ $('#pdel').onclick=()=>{const name=$('#presets').value;if(!name||!confirm('Exclu
   presets=presets.filter(p=>p.name!==name);storePresets()};
 $('#presets').onchange=()=>{const p=presets.find(x=>x.name===$('#presets').value);if(p)loadPreset(p)};
 function loadPreset(p){
+  active=p;
   showMode(p.mode);$('#point').value=p.point;p.parts.forEach((s,i)=>parts[i+1].set(s));
   run(async()=>{for(const n of[1,2]){const s=p.parts[n-1],c={7:s.level};
       if(s.rev!=null)c[30]=s.rev;if(s.cho!=null)c[29]=s.cho;
@@ -213,7 +238,7 @@ drawSet();
 
 $('#pexport').onclick=()=>{if(!presets.length&&!lists.length){status('Nada para exportar');return}
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({presets,setlists:lists})],{type:'application/json'}));
-  a.download='keysmax-backup-'+new Date().toLocaleDateString('sv')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+  a.download='keysexpand-backup-'+new Date().toLocaleDateString('sv')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
   status('Backup salvo na pasta Downloads')};
 $('#pimport').onclick=()=>$('#pfile').click();
 const int=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b;
