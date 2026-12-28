@@ -34,6 +34,17 @@ input[type=range]{min-height:32px}
 .filters{display:flex;gap:4px}.filters>*{flex:1;min-width:0}
 #now{font-size:24px}#next{min-height:64px;font-size:19px}
 footer{margin:8px 0 0!important;font-size:11px!important}footer p{margin:4px 0}
+/* Presets aberto: painel branco, para se destacar do resto */
+details[open]{background:var(--branco);border-color:var(--branco);color:var(--preto)}
+details[open] select,details[open] input{background:var(--branco);color:var(--preto);border:2px solid var(--preto)}
+details[open] input::placeholder{color:#666}
+details[open] button{background:var(--preto);color:var(--branco);border-color:var(--preto)}
+.mode{display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;padding-left:4px;padding-right:4px}.mode svg{flex:none}
+header{position:sticky;top:0;z-index:2;background:var(--preto);padding:4px 0}
+summary.dbar{display:flex;justify-content:space-between;align-items:center;list-style:none;padding:3px 0}summary.dbar::-webkit-details-marker{display:none}
+.seta{display:inline-block;font-size:11px}details[open] .seta{transform:rotate(90deg)}
+#don{min-width:64px;min-height:32px;border-radius:16px;font-weight:700}
+details[open] #don:not(.on){background:var(--branco);color:var(--preto)}details[open] #don.on{background:var(--vermelho);border-color:var(--vermelho);color:var(--preto)}
 header{display:flex;justify-content:space-between;align-items:center;gap:8px}header>div{min-width:0}
 @media (orientation:landscape){
 body{padding:4px 8px}.row{margin:3px 0}#parts label input{min-height:30px}details{margin:3px 0}summary{padding:5px 0}button{min-height:32px}
@@ -51,13 +62,20 @@ body{max-width:960px}
 <details><summary>Presets</summary><select id="presets"></select>
 <div class="row"><input id="pname" placeholder="Nome do preset" maxlength="40" style="flex:2;min-width:0"><button id="psave">Salvar</button><button id="pdel">Excluir</button></div>
 <div class="row"><button id="pexport">Exportar backup</button><button id="pimport">Importar backup</button></div><input type="file" id="pfile" accept=".json,application/json" hidden></details>
-<div class="row"><button class="mode on" data-mode="one">Um timbre</button><button class="mode" data-mode="layer">Layer</button><button class="mode" data-mode="split">Split</button></div>
+<div class="row"><button class="mode on" data-mode="one"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M9 6v7M15 6v7"/></svg><span>Um timbre</span></button><button class="mode" data-mode="layer"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg><span>Layer</span></button><button class="mode" data-mode="split"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="2" y="6" width="7" height="12" rx="1.5"/><rect x="15" y="6" width="7" height="12" rx="1.5"/><path d="M12 3v18" stroke-dasharray="3 3"/></svg><span>Split</span></button></div>
 <section id="split" hidden><h2>Ponto de divisão</h2><select id="point"></select><small>O timbre 1 fica abaixo desta nota; o timbre 2, dela para cima.</small></section>
 <div id="parts"></div>
+<details><summary class="dbar"><span><span class="seta">▶</span> <span id="dsum">Delay</span></span><button id="don" role="switch" aria-checked="false" aria-label="Delay">OFF</button></summary>
+<select id="dto"><option value="0">Delay nos dois timbres</option><option value="1">Delay só no Timbre 1</option><option value="2">Delay só no Timbre 2</option></select>
+<div class="row"><label style="flex:0 0 auto">BPM <input id="bpmd" type="number" min="40" max="240" value="90" style="width:80px"></label><button id="tap">Marcar tempo (tap)</button></div>
+<select id="div"><option value="1">Semínima (1/4)</option><option value="0.75" selected>Colcheia pontuada</option><option value="0.5">Colcheia (1/8)</option><option value="0.25">Semicolcheia (1/16)</option></select>
+<label>Cauda (repetições): <b id="repsv">3</b><input type="range" id="reps" min="1" max="8" value="3" style="width:100%"></label>
+<label>Intensidade: <b id="mixv">60</b>%<input type="range" id="mix" min="10" max="100" value="60" style="width:100%"></label>
+</details>
 </div>
 
 <div id="set" hidden>
-<section><select id="lists"></select><div class="row"><button id="lnew">Novo set list</button><button id="ldel">Excluir set list</button></div></section>
+<section><select id="lists"></select><div class="row"><input id="lname" placeholder="Nome do novo set list" maxlength="40" style="min-width:0;flex:2"><button id="lnew">Criar</button></div><div class="row"><button id="ldel">Excluir set list</button></div></section>
 <section><div class="center" id="pos"></div><div id="now"></div><div class="center" id="after"></div>
 <div class="row"><button id="next">Próxima ▶</button></div><div class="row"><button id="prev">◀ Anterior</button></div></section>
 <section><h2>Músicas</h2><div id="songs"></div></section>
@@ -97,7 +115,7 @@ function request(msg,match){return new Promise((ok,fail)=>{
 function read(addr,size,id=model){const a=bytes4(addr);
   return request({send:()=>out.send(roland(id,0x11,addr,[0,0,size>>7,size&0x7F]))},
     m=>m[7]===0x12&&a.every((b,i)=>m[8+i]===b)&&m.length===size+14).then(m=>m.slice(12,-2))}
-function onMessage(e){const m=[...e.data];const i=waiting.findIndex(w=>w.match(m,e));if(i>=0)waiting.splice(i,1)[0].ok({...m,slice:(a,b)=>m.slice(a,b),m,input:e.target})}
+function onMessage(e){const m=[...e.data];if((m[0]&0xF0)===0x90)echo(m);const i=waiting.findIndex(w=>w.match(m,e));if(i>=0)waiting.splice(i,1)[0].ok({...m,slice:(a,b)=>m.slice(a,b),m,input:e.target})}
 
 // Lê o bloco inteiro, altera só o necessário e grava de volta (como o goplus.py)
 async function patchBlock(addr,size,changes){const d=await read(addr,size);for(const[k,v]of Object.entries(changes))d[k]=v;write(addr,d)}
@@ -117,7 +135,7 @@ async function connect(){
       setTimeout(()=>{const i=waiting.indexOf(w);if(i>=0){waiting.splice(i,1);ok(null)}},800)});
     o.send([0xF0,0x7E,0x10,0x06,0x01,0xF7]);
     const r=await found;
-    if(r){out=o;const[name,id]=MODELS[r.m[6]];model=id;status('Conectado: '+name);if(!active)run(async()=>{for(const n of[1,2]){const d=await read(partAddr(n),49);parts[n].level(d[7]);parts[n].fx(d[30],d[29])}});sync();return}
+    if(r){out=o;const[name,id]=MODELS[r.m[6]];model=id;status('Conectado: '+name);if(!active)run(async()=>{for(const n of[1,2]){const d=await read(partAddr(n),49);chan[n]=d[0]&15;parts[n].level(d[7]);parts[n].fx(d[30],d[29]);if(n===2)for(const s of Object.values(slots))if(!s.sound){s.rev=d[30];s.cho=d[29]}}});sync();return}
   }
   status('Nenhum GO:KEYS/GO:PIANO encontrado. Verifique o cabo OTG e ligue o teclado.')}
 $('#connect').onclick=connect;
@@ -146,7 +164,7 @@ for(const n of[1,2]){
   <label>Chorus <input type="range" class="cho" min="0" max="127" value="0"></label>
   <div class="row"><button class="down">Oit. −</button><span class="oct" style="text-align:center">0</span><button class="up">Oit. +</button><button class="demo">▶ Demo</button></div>`;
   $('#parts').append(el);
-  const q=s=>el.querySelector(s),cat=q('.cat'),search=q('input[type=search]'),sel=q('.sound');let oct=0,cur=DEFAULT,rev=null,cho=null;
+  const q=s=>el.querySelector(s),cat=q('.cat'),search=q('input[type=search]'),sel=q('.sound');let oct=0,cur=n===1?DEFAULT:null,rev=null,cho=null;
   const showFx=(r,c)=>{rev=r??null;cho=c??null;q('.rev').value=rev??0;q('.cho').value=cho??0};
   q('.rev').onchange=e=>{rev=+e.target.value;const v=rev;run(()=>patchBlock(partAddr(n),49,{30:v}))};
   q('.cho').onchange=e=>{cho=+e.target.value;const v=cho;run(()=>patchBlock(partAddr(n),49,{29:v}))};
@@ -156,7 +174,7 @@ for(const n of[1,2]){
     SOUNDS.forEach((s,i)=>{if((!cat.value||s[1]===cat.value)&&s[0].toLowerCase().includes(search.value.toLowerCase()))sel.add(new Option(s[0]+' ('+catName(s[1])+')',i))});mark()};
   const mark=()=>{const i=SOUNDS.findIndex(s=>cur&&s[2]===cur[0]&&s[3]===cur[1]&&s[4]===cur[2]);sel.value=i;if(sel.selectedIndex<0)sel.value=''};
   cat.onchange=search.oninput=fill;fill();
-  sel.onchange=()=>{const s=SOUNDS[sel.value];if(s){cur=s.slice(2);active=null}if(s)run(()=>patchBlock(partAddr(n),49,{4:s[2],5:s[3],6:s[4]-1}))};
+  sel.onchange=()=>{const s=SOUNDS[sel.value];if(s){cur=s.slice(2);active=null}if(s)run(()=>patchBlock(partAddr(n),49,{4:s[2],5:s[3],6:s[4]-1}));if(s&&n===2&&mode!=='one')applyMode()};
   q('.level').onchange=e=>run(()=>patchBlock(partAddr(n),49,{7:+e.target.value}));
   const shift=d=>{showOct(Math.max(-3,Math.min(3,oct+d)));const v=oct;run(()=>patchBlock(zoneAddr(n),27,{0:64+v}))};
   q('.down').onclick=()=>shift(-1);q('.up').onclick=()=>shift(1);
@@ -168,13 +186,57 @@ const wide=matchMedia('(orientation:landscape)');
 function placeVolume(){for(const n of[1,2]){const el=$('#part'+n),vol=el.querySelector('.level').parentElement;
   el.insertBefore(vol,wide.matches?el.querySelector('.filters'):el.querySelector('.rev').parentElement)}}
 wide.addEventListener('change',placeVolume);placeVolume();
-function applyMode(){active=null;const p=+$('#point').value,split=mode==='split';
+function applyMode(){active=null;const p=+$('#point').value,two=mode!=='one'&&!!parts[2].get().sound,split=two&&mode==='split';
   $('#split').hidden=!split;$('#part2').hidden=mode==='one';
   run(async()=>{for(const n of[1,2]){const s=parts[n].get().sound;if(s)await patchBlock(partAddr(n),49,{4:s[0],5:s[1],6:s[2]-1})}
-    await patchBlock(zoneAddr(1),27,{1:1,12:0,13:split?p-1:127});
-    await patchBlock(zoneAddr(2),27,{1:mode==='one'?0:1,12:split?p:0,13:127})})}
-$('#part2').hidden=true;
-function showMode(m){mode=m;$$('.mode').forEach(x=>x.classList.toggle('on',x.dataset.mode===m));$('#split').hidden=m!=='split';$('#part2').hidden=m==='one'}
+    const b=parts[2].get(),z={1:two?1:0,12:split?p:0,13:127};
+    const a=parts[1].get(),level=async(n,s)=>{const c={7:s.level};if(s.rev!=null)c[30]=s.rev;if(s.cho!=null)c[29]=s.cho;await patchBlock(partAddr(n),49,c)};
+    await level(1,a);if(two){z[0]=64+b.oct;await level(2,b)}
+    await patchBlock(zoneAddr(1),27,{0:64+a.oct,1:1,12:0,13:split?p-1:127});
+    await patchBlock(zoneAddr(2),27,z)})}
+$('#part2').hidden=true;$('#dto').hidden=true;
+const blank=()=>({sound:null,level:100,oct:0,rev:0,cho:0});
+const slots={layer:blank(),split:blank()};
+// Layer e split são independentes. O timbre 1 de cada um acompanha "Um timbre" até ser alterado ali.
+const own={layer:null,split:null};let base=null;
+const noDelay={on:false,bpm:90,div:0.75,reps:3,mix:60,to:0},delaySlots={one:noDelay,layer:noDelay,split:noDelay};
+function showMode(m){if(m!==mode){const one=parts[1].get();
+    if(mode==='one')base=one;else{slots[mode]=parts[2].get();own[mode]=JSON.stringify(one)===JSON.stringify(base)?null:one}
+    if(m==='one')parts[1].set(base||one);else{parts[1].set(own[m]||base||one);parts[2].set(slots[m])}}
+  // cada modo tem o seu delay
+  if(m!==mode){delaySlots[mode]={...delay};showDelay(delaySlots[m])}
+  $('#dto').hidden=m==='one';
+  mode=m;$$('.mode').forEach(x=>x.classList.toggle('on',x.dataset.mode===m));$('#split').hidden=m!=='split';$('#part2').hidden=m==='one'}
+
+// Delay: repete no teclado as notas tocadas (eco MIDI), com horário agendado
+const delay={on:false,bpm:90,div:0.75,reps:3,mix:60,to:0},chan={1:0,2:0},heard=new Map(),sentEcho=[];
+function echo(m){const type=m[0]&0xF0,note=m[1],vel=m[2],now=performance.now();
+  if(!delay.on||!out||type!==0x90||!vel||(m[0]&0x0F)===15)return;
+  if(now-(heard.get(note)??-1e9)<30)return; // mesma tecla enviada em dois canais
+  if(sentEcho.some(x=>x.note===note&&Math.abs(x.at-now)<30))return; // eco devolvido pelo teclado
+  heard.set(note,now);
+  const two=mode!=='one'&&!!parts[2].get().sound,p=+$('#point').value;
+  const targets=mode==='split'&&two?[note<p?1:2]:two?[1,2]:[1],step=60000/delay.bpm*delay.div,used=new Set();
+  while(sentEcho.length&&sentEcho[0].at<now-1000)sentEcho.shift();
+  for(const n of targets.filter(n=>mode==='one'||!delay.to||n===delay.to)){const c=chan[n],nt=note+12*parts[n].get().oct,key=c+':'+nt;if(used.has(key)||nt<0||nt>127)continue;used.add(key);
+    for(let k=1;k<=delay.reps;k++){const v=Math.round(vel*delay.mix/100*(1-(k-1)/(delay.reps+1)));if(v<1)break;
+      const at=now+k*step;sentEcho.push({note:nt,at});out.send([0x90|c,nt,v],at);out.send([0x80|c,nt,0],at+step*0.8)}}
+  sentEcho.sort((a,b)=>a.at-b.at)}
+const clamp=(v,a,b,d)=>Number.isFinite(+v)?Math.min(b,Math.max(a,+v)):d;
+function showDelay(d={}){Object.assign(delay,{on:!!d.on,bpm:clamp(d.bpm,40,240,delay.bpm),div:[1,0.75,0.5,0.25].includes(d.div)?d.div:delay.div,reps:Math.round(clamp(d.reps,1,8,delay.reps)),mix:clamp(d.mix,10,100,delay.mix),to:[0,1,2].includes(d.to)?d.to:0});
+  $('#bpmd').value=delay.bpm;$('#div').value=delay.div;$('#reps').value=delay.reps;$('#mix').value=delay.mix;$('#dto').value=delay.to;drawDelay()}
+function drawDelay(){$('#repsv').textContent=delay.reps;$('#mixv').textContent=delay.mix;$('#don').textContent=delay.on?'ON':'OFF';$('#don').setAttribute('aria-checked',delay.on);
+  $('#don').classList.toggle('on',delay.on);$('#dsum').textContent=delay.on?'Delay ('+delay.bpm+' bpm)':'Delay'}
+$('#don').onclick=e=>{e?.preventDefault();e?.stopPropagation(); // não abre nem fecha o painel
+  delay.on=!delay.on;drawDelay()};
+$('#bpmd').onchange=e=>{delay.bpm=Math.round(clamp(e.target.value,40,240,90));e.target.value=delay.bpm;drawDelay()};
+$('#dto').onchange=e=>{delay.to=+e.target.value;
+  if(delay.to&&out&&chan[1]===chan[2])status('Os dois timbres usam o mesmo canal: o eco pode sair nos dois')};
+$('#div').onchange=e=>delay.div=+e.target.value;
+$('#reps').oninput=e=>{delay.reps=+e.target.value;drawDelay()};
+$('#mix').oninput=e=>{delay.mix=+e.target.value;drawDelay()};
+let taps=[];$('#tap').onclick=()=>{const now=performance.now();if(taps.length&&now-taps[taps.length-1]>2000)taps=[];taps.push(now);taps=taps.slice(-5);
+  if(taps.length>1){delay.bpm=Math.round(clamp(60000*(taps.length-1)/(now-taps[0]),40,240,90));$('#bpmd').value=delay.bpm;drawDelay()}};
 
 // Presets: ficam guardados no navegador deste celular
 let presets=[];try{presets=JSON.parse(localStorage.getItem('goplus-presets'))||[]}catch(e){}
@@ -184,7 +246,7 @@ function storePresets(name){try{localStorage.setItem('goplus-presets',JSON.strin
 $('#psave').onclick=()=>{const name=$('#pname').value.trim()||$('#presets').value;
   if(!name){status('Digite um nome para o preset');return}
   const i=presets.findIndex(p=>p.name===name);if(i>=0&&!confirm('Substituir o preset "'+name+'"?'))return;
-  const p={name,mode,point:+$('#point').value,parts:[parts[1].get(),parts[2].get()]};
+  const p={name,mode,point:+$('#point').value,delay:{...delay},parts:[parts[1].get(),parts[2].get()]};
   if(i>=0)presets[i]=p;else presets.push(p);
   presets.sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
   if(storePresets(name)){$('#pname').value='';status('Preset "'+name+'" salvo')}};
@@ -193,14 +255,14 @@ $('#pdel').onclick=()=>{const name=$('#presets').value;if(!name||!confirm('Exclu
 $('#presets').onchange=()=>{const p=presets.find(x=>x.name===$('#presets').value);if(p)loadPreset(p)};
 function loadPreset(p){
   active=p;
-  showMode(p.mode);$('#point').value=p.point;p.parts.forEach((s,i)=>parts[i+1].set(s));
+  showMode(p.mode);showDelay(p.delay||noDelay);$('#point').value=p.point;p.parts.forEach((s,i)=>parts[i+1].set(s));
   run(async()=>{for(const n of[1,2]){const s=p.parts[n-1],c={7:s.level};
       if(s.rev!=null)c[30]=s.rev;if(s.cho!=null)c[29]=s.cho;
       if(s.sound)Object.assign(c,{4:s.sound[0],5:s.sound[1],6:s.sound[2]-1});
       await patchBlock(partAddr(n),49,c)}
-    const split=p.mode==='split';
+    const two=p.mode!=='one'&&!!p.parts[1].sound,split=two&&p.mode==='split';
     await patchBlock(zoneAddr(1),27,{0:64+p.parts[0].oct,1:1,12:0,13:split?p.point-1:127});
-    await patchBlock(zoneAddr(2),27,{0:64+p.parts[1].oct,1:p.mode==='one'?0:1,12:split?p.point:0,13:127});
+    await patchBlock(zoneAddr(2),27,{0:64+p.parts[1].oct,1:two?1:0,12:split?p.point:0,13:127});
     status('Preset "'+p.name+'" carregado')})}
 listPresets();
 
@@ -210,7 +272,7 @@ const saveLists=()=>{try{localStorage.setItem('goplus-setlists',JSON.stringify(l
 const btn=(text,fn,cls)=>{const b=document.createElement('button');b.textContent=text;b.onclick=fn;if(cls)b.className=cls;return b};
 function drawSet(){const l=lists[cur],songs=l?l.songs:[];if(pos>=songs.length)pos=songs.length-1;
   const s=$('#lists');s.length=0;if(!lists.length)s.add(new Option('Nenhum set list',''));lists.forEach((x,i)=>s.add(new Option(x.name,i,false,i===cur)));
-  const sp=$('#songpreset'),keep=sp.value;sp.length=0;sp.add(new Option(presets.length?'Escolha o preset…':'Salve um preset na aba Timbres',''));
+  const sp=$('#songpreset'),keep=sp.value;sp.length=0;sp.add(new Option('Usar o timbre que está na tela',''));
   presets.forEach(p=>sp.add(new Option(p.name,p.name,false,p.name===keep)));
   $('#pos').textContent=pos<0?(songs.length?'Pronto para começar':'Sem músicas'):'Música '+(pos+1)+' de '+songs.length;
   $('#now').textContent=pos<0?'':songs[pos].title;
@@ -228,12 +290,18 @@ function play(i){const m=lists[cur]?.songs[i];if(!m)return;pos=i;drawSet();keepA
   const p=presets.find(x=>x.name===m.preset);if(p)loadPreset(p);else status('Preset "'+m.preset+'" não encontrado')}
 $('#next').onclick=()=>play(pos+1);$('#prev').onclick=()=>play(pos-1);
 $('#lists').onchange=e=>{cur=+e.target.value;pos=-1;drawSet()};
-function newList(){const name=(prompt('Nome do set list (ex.: Show de sábado)')||'').trim();if(!name)return false;cur=lists.push({name,songs:[]})-1;pos=-1;saveLists();return true}
-$('#lnew').onclick=newList;
+function newList(name){cur=lists.push({name,songs:[]})-1;pos=-1;saveLists()}
+$('#lnew').onclick=()=>{const name=$('#lname').value.trim();if(!name){status('Digite o nome do set list');$('#lname').focus();return}
+  newList(name);$('#lname').value='';status('Set list "'+name+'" criado')};
 $('#ldel').onclick=()=>{if(!lists[cur]||!confirm('Excluir o set list "'+lists[cur].name+'"?'))return;lists.splice(cur,1);cur=0;pos=-1;saveLists()};
-$('#add').onclick=()=>{const title=$('#song').value.trim(),preset=$('#songpreset').value;
-  if(!title||!preset){status('Informe o nome da música e o preset');return}
-  if(!lists[cur]&&!newList())return;lists[cur].songs.push({title,preset});$('#song').value='';saveLists()};
+// Sem preset escolhido, guarda o que está na tela como um preset com o nome da música
+function presetFromScreen(title){let name=title,i=2;while(presets.some(p=>p.name===name))name=title+' '+i++;
+  presets.push({name,mode,point:+$('#point').value,delay:{...delay},parts:[parts[1].get(),parts[2].get()]});
+  presets.sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));return storePresets()?name:null}
+$('#add').onclick=()=>{const title=$('#song').value.trim();
+  if(!title){status('Digite o nome da música');$('#song').focus();return}
+  const preset=$('#songpreset').value||presetFromScreen(title);if(!preset)return;
+  if(!lists[cur])newList('Meu set list');lists[cur].songs.push({title,preset});$('#song').value='';saveLists();status('"'+title+'" adicionada')};
 drawSet();
 
 $('#pexport').onclick=()=>{if(!presets.length&&!lists.length){status('Nada para exportar');return}
@@ -254,7 +322,7 @@ $('#pfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f
   presets=[...presets.filter(x=>!list.some(p=>p.name===x.name)),...list].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
   lists=[...lists.filter(x=>!sets.some(l=>l.name===x.name)),...sets];cur=0;pos=-1;saveLists();
   if(storePresets())status(list.length+' preset(s) e '+sets.length+' set list(s) importado(s)')};
-$$('.mode').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;$$('.mode').forEach(x=>x.classList.toggle('on',x===b));applyMode()});
+$$('.mode').forEach(b=>b.onclick=()=>{showMode(b.dataset.mode);applyMode()});
 $('#point').onchange=applyMode;
 
 // Loop Mix (NRPN no canal 16)
