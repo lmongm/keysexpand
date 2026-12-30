@@ -208,7 +208,7 @@ async function connect(){
   let midi;try{midi=await navigator.requestMIDIAccess({sysex:true})}catch(e){status('Permissão MIDI negada ou bloqueada');return}
   for(const i of midi.inputs.values())i.onmidimessage=onMessage;
   midi.onstatechange=e=>{if(e.port===out&&e.port.state==='disconnected'){out=model=null;status('Teclado desconectado')}};
-  status('Procurando o teclado…');
+  status('Procurando o teclado…');outs=[...midi.outputs.values()];
   for(const o of midi.outputs.values()){
     const found=new Promise(ok=>{const w={match:m=>m[1]===0x7E&&m[3]===0x06&&m[4]===0x02&&m[5]===0x41&&!!MODELS[m[6]],ok};waiting.push(w);
       setTimeout(()=>{const i=waiting.indexOf(w);if(i>=0){waiting.splice(i,1);ok(null)}},800)});
@@ -464,18 +464,20 @@ $$('.mode').forEach(b=>b.onclick=()=>{showMode(b.dataset.mode);applyMode()});
 $('#point').onchange=applyMode;
 
 // Loop Mix (NRPN no canal 16)
-const nrpn=(lsb,d1,d2)=>[[0x63,0],[0x62,lsb],[0x06,d1],[0x26,d2]].forEach(([c,v])=>out.send([0xBF,c,v]));
+let outs=[],nextT=0;
+// Loop Mix vai para todas as portas, uma mensagem a cada 10 ms (sem embaralhar as sequências)
+const nrpn=(lsb,d1,d2)=>[[0x63,0],[0x62,lsb],[0x06,d1],[0x26,d2]].forEach(([c,v])=>{nextT=Math.max(performance.now(),nextT)+10;for(const o of outs.length?outs:[out])o.send([0xBF,c,v],nextT)});
 STYLES.forEach((s,i)=>$('#style').add(new Option(s,i)));
 KEYS.forEach((k,i)=>$('#key').add(new Option('Tom: '+k,i)));
 let loopOn=false;
-const wait=(ms=120)=>new Promise(r=>setTimeout(r,ms));
+const wait=(ms=120)=>new Promise(r=>setTimeout(r,ms+Math.max(0,nextT-performance.now())));
 // Parar: manda todas as formas conhecidas de parada, porque só "parar tudo" não bastava no GO:PIANO
 async function stopLoops(){for(let p=0;p<=5;p++){nrpn(3,0,p);nrpn(3,p,0)}out.send([0xFC]);await wait(200)}
 async function startLoops(){const s=$$('#loops select'),style=+$('#style').value;
   if(![...s].some(x=>x.value))s[0].value=s[1].value=1;
   nrpn(0,0,style);await wait();write(0x01000019,[1]);await wait(); // liga o modo Loop Mix
   nrpn(0,0,style);await wait();nrpn(2,0,+$('#key').value);await wait();
-  s.forEach((x,i)=>{if(x.value)nrpn(1,i,x.value-1)});loopOn=true;status('Loop Mix: '+STYLES[style]+' tocando')}
+  s.forEach((x,i)=>{if(x.value)nrpn(1,i,x.value-1)});loopOn=true;status('Loop Mix: '+STYLES[style]+' · portas: '+(outs.map(o=>o.name).join(', ')||'1'))}
 // Trocar de estilo tocando: para, sai do modo e recomeça no estilo novo
 $('#style').onchange=e=>run(async()=>{if(loopOn){await stopLoops();write(0x01000019,[0]);await wait(300);await startLoops()}else nrpn(0,0,+e.target.value);await showTempo()});
 $('#key').onchange=e=>run(()=>nrpn(2,0,+e.target.value));
