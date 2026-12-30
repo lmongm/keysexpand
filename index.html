@@ -467,7 +467,17 @@ $('#point').onchange=applyMode;
 const nrpn=(lsb,d1,d2)=>[[0x63,0],[0x62,lsb],[0x06,d1],[0x26,d2]].forEach(([c,v])=>out.send([0xBF,c,v]));
 STYLES.forEach((s,i)=>$('#style').add(new Option(s,i)));
 KEYS.forEach((k,i)=>$('#key').add(new Option('Tom: '+k,i)));
-$('#style').onchange=e=>run(async()=>{nrpn(0,0,+e.target.value);await showTempo()});
+let loopOn=false;
+const wait=(ms=120)=>new Promise(r=>setTimeout(r,ms));
+// Parar: manda todas as formas conhecidas de parada, porque só "parar tudo" não bastava no GO:PIANO
+async function stopLoops(){for(let p=0;p<=5;p++){nrpn(3,0,p);nrpn(3,p,0)}out.send([0xFC]);await wait(200)}
+async function startLoops(){const s=$$('#loops select'),style=+$('#style').value;
+  if(![...s].some(x=>x.value))s[0].value=s[1].value=1;
+  nrpn(0,0,style);await wait();write(0x01000019,[1]);await wait(); // liga o modo Loop Mix
+  nrpn(0,0,style);await wait();nrpn(2,0,+$('#key').value);await wait();
+  s.forEach((x,i)=>{if(x.value)nrpn(1,i,x.value-1)});loopOn=true;status('Loop Mix: '+STYLES[style]+' tocando')}
+// Trocar de estilo tocando: para, sai do modo e recomeça no estilo novo
+$('#style').onchange=e=>run(async()=>{if(loopOn){await stopLoops();write(0x01000019,[0]);await wait(300);await startLoops()}else nrpn(0,0,+e.target.value);await showTempo()});
 $('#key').onchange=e=>run(()=>nrpn(2,0,+e.target.value));
 async function showTempo(){const[a,b]=await read(0x01000108,2,AUX);$('#bpm').textContent=(a*128+b)+' bpm'}
 const tempo=addr=>run(async()=>{write(addr,[0],AUX);await new Promise(r=>setTimeout(r,60));await showTempo()});
@@ -476,14 +486,9 @@ const clear=()=>$$('#loops select').forEach(s=>s.value='');
 for(let p=1;p<=5;p++){const s=document.createElement('select');s.add(new Option('Parte '+p+': parada',''));
   for(let v=1;v<=11;v++)s.add(new Option('Parte '+p+': variação '+v,v));
   s.onchange=()=>{const v=s.value;run(()=>v?nrpn(1,p-1,v-1):nrpn(3,0,p))};$('#loops').append(s)}
-// Play: envia estilo e tom e dispara as partes escolhidas (sem escolha, partes 1 e 2)
-$('#play').onclick=()=>run(async()=>{const wait=()=>new Promise(r=>setTimeout(r,120)),s=$$('#loops select');
-  if(![...s].some(x=>x.value))s[0].value=s[1].value=1;
-  write(0x01000019,[1]);await wait(); // tentativa: ligar o modo Loop Mix ("Sair" grava 0 aqui)
-  nrpn(0,0,+$('#style').value);await wait();nrpn(2,0,+$('#key').value);await wait();
-  s.forEach((x,i)=>{if(x.value)nrpn(1,i,x.value-1)});status('Loop Mix: '+STYLES[+$('#style').value]+' tocando')});
-$('#stopall').onclick=()=>run(()=>{nrpn(3,0,0);clear()});
-$('#exit').onclick=()=>run(()=>{nrpn(3,0,0);write(0x01000019,[0]);clear()});
+$('#play').onclick=()=>run(async()=>{if(loopOn)await stopLoops();await startLoops()});
+$('#stopall').onclick=()=>run(async()=>{await stopLoops();loopOn=false;clear();status('Loop Mix parado')});
+$('#exit').onclick=()=>run(async()=>{await stopLoops();write(0x01000019,[0]);loopOn=false;clear();status('Saiu do Loop Mix')});
 
 $$('.tab').forEach(b=>b.onclick=()=>{$$('.tab').forEach(x=>x.classList.toggle('on',x===b));$('#sons').hidden=b.dataset.tab!=='sons';$('#set').hidden=b.dataset.tab!=='set';if(b.dataset.tab==='set')drawSet();$('#loop').hidden=b.dataset.tab!=='loop'});
 </script></body></html>
