@@ -479,6 +479,7 @@ for(let p=1;p<=5;p++){const s=document.createElement('select');s.add(new Option(
 // Play: envia estilo e tom e dispara as partes escolhidas (sem escolha, partes 1 e 2)
 $('#play').onclick=()=>run(async()=>{const wait=()=>new Promise(r=>setTimeout(r,120)),s=$$('#loops select');
   if(![...s].some(x=>x.value))s[0].value=s[1].value=1;
+  write(0x01000019,[1]);await wait(); // tentativa: ligar o modo Loop Mix ("Sair" grava 0 aqui)
   nrpn(0,0,+$('#style').value);await wait();nrpn(2,0,+$('#key').value);await wait();
   s.forEach((x,i)=>{if(x.value)nrpn(1,i,x.value-1)});status('Loop Mix: '+STYLES[+$('#style').value]+' tocando')});
 $('#stopall').onclick=()=>run(()=>{nrpn(3,0,0);clear()});
