@@ -20,3 +20,4 @@ Apache License 2.0, a mesma do projeto original. Veja o arquivo `LICENSE`.
 Projeto experimental e não oficial, sem vínculo com a Roland. Roland, GO:KEYS, GO:PIANO e JUNO-DS são marcas dos respectivos donos. Use por sua conta e risco.
 
 - Categorias, ordem e visual inspirados no painel do Roland JUNO-DS (lista de patches do Parameter Guide).
+- Incluídos 30 kits de bateria do JUNO-DS (banco 86), que não estavam na lista original.
